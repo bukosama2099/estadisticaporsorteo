@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Analizador de Sorteos</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#14062b;--card:#241046;--txt:#f4ecff;--mut:#b9a6dc;--line:#3d2468;--gold:#ffc01e;--mag:#ff2e93;--tq:#19d3c5;--vi:#8b5cf6;--or:#ff7a1a;--accent:var(--gold);--ok:#19d3c5;--warn:#ffc01e;--bad:#ff2e93;--disp:'Bungee','Arial Black',Impact,sans-serif}
+@media (prefers-color-scheme:light){:root{--bg:#fbf6ff;--card:#fff;--txt:#2a0a3d;--mut:#6b4f8f;--line:#dccdf0}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);line-height:1.45}
+header{padding:14px 24px;background:linear-gradient(90deg,#2a0a5e,#6a1b9a 55%,#c2185b);border-bottom:3px solid var(--gold);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;color:#f4ecff}
+h1{margin:0;font:400 1.35rem var(--disp);color:var(--gold);text-shadow:0 2px 0 #0006}
+h3{margin:16px 0 8px}
+button{background:var(--gold);color:#2a0a3d;border:0;padding:9px 16px;border-radius:999px;cursor:pointer;font-weight:700;font-size:.9rem;transition:transform .12s}
+button:hover:not(:disabled){transform:translateY(-1px)}
+button.ghost{background:transparent;color:inherit;border:1.5px solid var(--line)}
+button.danger{background:var(--mag);color:#fff}
+button.ok{background:var(--tq);color:#06302d}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--tq);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.tabs button{background:transparent;color:var(--txt);border:1.5px solid var(--line);padding:7px 13px;font-size:.85rem}
+.tabs button.active{background:var(--mag);color:#fff;border-color:var(--mag)}
+main{padding:18px 24px;max-width:1500px;margin:auto}
+.panel{display:none}.panel.active{display:block}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+select,input{background:var(--card);color:var(--txt);border:1.5px solid var(--line);padding:9px;border-radius:10px;font-size:.9rem}
+input[type=file]{padding:6px}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:center}
+th{background:var(--card)}
+tr:hover td{background:#8b5cf61a}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.74rem;font-weight:700}
+.tag.ok{background:#04302c;color:#5eead4}.tag.warn{background:#3d2e00;color:#ffd75e}.tag.bad{background:#4a0a2a;color:#ff8cc4}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.num-card{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px;text-align:center}
+.num-card b{font:400 1.3rem var(--disp);color:var(--mag)}
+.small{font-size:.78rem;color:var(--mut)}
+.status{padding:8px 12px;border-radius:10px;background:var(--card);border:1.5px solid var(--line);font-size:.85rem}
+canvas{max-width:100%;background:#0e0420;border-radius:12px}
+#loginOverlay{position:fixed;inset:0;background:rgba(20,6,43,.97);display:flex;align-items:center;justify-content:center;z-index:100}
+.login-box{background:#241046;color:#f4ecff;border:2px solid var(--gold);border-radius:18px;padding:24px;width:340px;max-width:90vw}
+.login-box h2{margin:0 0 14px;font:400 1.1rem var(--disp);color:var(--gold)}
+.login-box label{display:block;font-size:.8rem;margin:10px 0 4px}
+.login-box input{width:100%;background:#14062b;color:#f4ecff;border-color:#3d2468}
+.login-box button{width:100%;margin-top:16px}
+.login-box .small{color:#b9a6dc}
+.err{color:var(--mag);font-size:.8rem;margin-top:8px;min-height:1em}
+.admin-badge{display:inline-block;background:var(--gold);color:#2a0a3d;padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:700}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.form-grid label{display:flex;flex-direction:column;font-size:.78rem;gap:4px}
+.form-grid input{width:100%}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.card-block{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.card-block h3{margin:0 0 8px;font-size:1rem}
+/* ---- boletos ---- */
+.sec{margin:22px 0 10px;font:400 1rem var(--disp)}
+.ticket{--sw:112px;position:relative;display:flex;margin:8px 0 14px;border-radius:18px;color:#2a0a3d;background:linear-gradient(120deg,var(--gold),var(--or) 60%,var(--mag));box-shadow:0 14px 36px #ff7a1a40}
+.ticket::before,.ticket::after{content:"";position:absolute;right:calc(var(--sw) - 12px);width:24px;height:24px;border-radius:50%;background:var(--bg)}
+.ticket::before{top:-12px}.ticket::after{bottom:-12px}
+.ticket .main{flex:1;min-width:0;padding:16px 20px}
+.tt{font:400 .95rem var(--disp)}
+.balls{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.stub{width:var(--sw);border-left:3px dashed #2a0a3d66;padding:12px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-size:.74rem;font-weight:700}
+.stub b{font:400 1.5rem var(--disp)}
+.ball{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:400 1.15rem var(--disp);color:#fff;background:radial-gradient(circle at 32% 28%,#ffffffb8 0,#fff0 40%),var(--bc);box-shadow:inset -4px -6px 9px #0004,0 5px 10px #0003;text-shadow:0 1px 2px #0006}
+.c0{--bc:#e0166f}.c1{--bc:#0aa89c}.c2{--bc:#6d3fe0}.c3{--bc:#e8590c}.c4{--bc:#2f9e44}.c5{--bc:#1c7ed6}
+.big .ball{width:62px;height:62px;font-size:1.55rem;animation:pop .55s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d)}
+@keyframes pop{from{transform:scale(0) rotate(-90deg);opacity:0}}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 16px}
+.vgrid .ticket:nth-child(even){background:linear-gradient(120deg,var(--tq),var(--vi));box-shadow:0 14px 36px #8b5cf640}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tk{position:relative;background:#241046;color:#f4ecff;border:2px solid #3d2468;border-top:7px solid var(--k);border-radius:14px;padding:14px 10px 12px;text-align:center}
+.tk.p{--k:var(--gold);box-shadow:0 0 24px #ffc01e55}.tk.r{--k:var(--mag)}.tk.f{--k:var(--tq)}
+.tk .rk{position:absolute;top:10px;left:10px;font:400 .75rem var(--disp);color:#b9a6dc}
+.tk .num{font:400 2.7rem/1.15 var(--disp);color:var(--k)}
+.meter{height:8px;border-radius:9px;background:#3d2468;margin:8px 0 8px;position:relative;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--k)}
+.meter::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#f4ecff;opacity:.7}
+.tk .est{font-weight:700;font-size:.82rem;color:var(--k)}
+.tk .meta{font-size:.72rem;color:#b9a6dc}
+@media (max-width:600px){main{padding:14px 12px}header,.tabs{padding-left:12px;padding-right:12px}.ticket{--sw:84px}.stub b{font-size:1.1rem}.big .ball{width:52px;height:52px}}
+@media (prefers-reduced-motion:reduce){.big .ball{animation:none}}
+.how{background:var(--card);border:1.5px solid var(--line);border-left:6px solid var(--gold);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:.88rem;max-width:100ch}
+.resumen{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 14px}
+.stat{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;min-width:96px}
+.stat b{display:block;font:400 1.25rem var(--disp);color:var(--mag)}
+.stat span{font-size:.74rem;color:var(--mut)}
+.pos{font:400 .95rem var(--disp);margin:18px 0 8px}
+.how b{color:inherit}
+.premier{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px 22px}
+.pm{background:linear-gradient(120deg,var(--g1),var(--g2));box-shadow:0 12px 30px #0006}
+.pm .ball{width:54px;height:54px;font-size:1.3rem}
+.pm .stub b{font-size:.95rem;word-break:break-word}
+.bw{display:flex;flex-direction:column;align-items:center;gap:5px}
+.cap{font-size:.68rem;font-weight:700;line-height:1.2;text-align:center}
+@media (max-width:600px){.premier{grid-template-columns:1fr}.pm .ball{width:46px;height:46px;font-size:1.1rem}}
+</style>
+</head>
+<body>
+
+<div id="loginOverlay">
+  <div class="login-box">
+    <h2>🔐 Acceso administrador</h2>
+    <label>Correo</label>
+    <input id="loginUser" type="email" placeholder="correo@ejemplo.com" autocomplete="username">
+    <label>Contraseña</label>
+    <input id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password">
+    <button id="loginBtn">Entrar</button>
+    <div class="err" id="loginErr"></div>
+    <p class="small" style="margin-top:14px">Como invitado solo ves los datos guardados. Como administrador cargas CSV, agregas sorteos y haces respaldos.</p>
+    <button class="ghost" id="guestBtn" style="margin-top:6px">Entrar como invitado</button>
+  </div>
+</div>
+
+<header>
+  <h1>🎟 Analizador de Sorteos</h1>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span id="userBadge" class="small"></span>
+    <button class="ghost" id="logoutBtn">Salir</button>
+  </div>
+</header>
+
+<div class="tabs" id="tabs">
+  <button data-tab="premier" class="active">★ Boletos premier</button>
+  <button data-tab="secuencias">1 · Esperas</button>
+  <button data-tab="promTotal">2 · Promedio total</button>
+  <button data-tab="top10">3 · Top 10 y boletos</button>
+  <button data-tab="promAnual">4 · Por año</button>
+  <button data-tab="prom5">5 · Por quinquenio</button>
+  <button data-tab="admin" id="tabAdmin">🛠 Agregar sorteo</button>
+  <button data-tab="respaldos" id="tabRespaldos">💾 Respaldos</button>
+</div>
+
+<main>
+  <div class="controls">
+    <label>Juego:
+      <select id="juego">
+        <option value="melate">Melate (6 números, 1–56)</option>
+        <option value="revancha">Revancha (6 números, 1–56)</option>
+        <option value="revanchita">Revanchita (6 números, 1–56)</option>
+        <option value="retro">Melate Retro (6 números, 1–39)</option>
+        <option value="chispazo">Chispazo (5 números, 1–28)</option>
+        <option value="tris">Tris (5 posiciones, dígitos 0–9)</option>
+      </select>
+    </label>
+    <label>CSV(s): <input type="file" id="files" multiple accept=".csv"></label>
+    <button class="ghost" id="clearBtn">🗑 Borrar datos de este juego</button>
+  </div>
+  <div class="controls">
+    <span id="status" class="status">Sin datos cargados.</span>
+    <span id="juegoInfo" class="small"></span>
+  </div>
+  <p class="small" style="margin-top:0">Puedes elegir los 6 CSV a la vez: cada archivo se asigna a su juego por el nombre (Melate, Revancha, Revanchita, Melate-Retro, Chispazo, Tris). El número adicional de Melate y Retro no se cuenta.</p>
+
+  <section class="panel active" id="premier">
+    <div class="how"><b>¿Qué muestra esta ventana?</b> El boleto sugerido de <b>cada juego</b>, todos juntos. Cada boleto se calcula con los datos de su propio juego, sin importar cuál esté elegido arriba. Lleva los números que ya están más en su punto de volver (cercanía más cerca de 1). Debajo de cada bola ves cada cuántos sorteos suele salir ("cada") y hace cuántos sorteos salió por última vez ("hace").<br><b>Tris es el único distinto: se cuenta por posición.</b> Un 1 en la primera posición (1xxxx) solo se compara con las veces que salió un 1 en esa misma posición; un 1 en otro lugar (xx1xx) no cuenta. Por eso el boleto de Tris lleva el mejor dígito de cada una de las 5 posiciones (P1 a P5).<br>Es un resumen del historial: cada sorteo es independiente y esto no garantiza ningún resultado.</div>
+    <div id="premierGrid" class="premier"></div>
+  </section>
+
+  <section class="panel" id="secuencias">
+    <div class="how"><b>¿Qué muestra esta ventana?</b> Cuánto tardó un número en volver a salir, vez por vez. Elige un número (en Tris: una posición y un dígito). Cada fila es una ocasión en que ese número volvió a salir: te dice en qué concurso había salido antes, en cuál volvió y <b>cuántos sorteos tardó</b>.<br>Ejemplo: si salió el domingo y volvió a salir el domingo siguiente, pasaron miércoles, viernes y domingo, así que tardó <b>3 sorteos</b>.<br>La etiqueta de color compara esa espera con el promedio del mismo número: verde = volvió más rápido de lo normal (menos de 0.8), ámbar = normal, rojo = tardó más de lo normal (más de 1.2).</div>
+    <div class="controls">
+      <label id="lblNum"><span id="lblNumTxt">Número:</span> <select id="selNum"></select></label>
+      <label id="lblDig" style="display:none">Dígito: <select id="selDig"></select></label>
+    </div>
+    <div id="seqInfo" class="resumen"></div>
+    <table id="tblSeq"><thead>
+      <tr><th>#</th><th>Había salido en</th><th>Volvió a salir en</th><th>Sorteos que tardó</th><th>Comparado con su promedio</th></tr>
+    </thead><tbody></tbody></table>
+    <p class="small" id="seqNote"></p>
+  </section>
+
+  <section class="panel" id="promTotal">
+    <div class="how"><b>¿Qué muestra esta ventana?</b> Cada cuántos sorteos sale, en promedio, cada número. El promedio se saca sumando todas sus esperas y dividiendo entre cuántas fueron. Ejemplo: si un número tardó 3, 7 y 8 sorteos en volver, su promedio es 6.<br>"Sorteos desde entonces" cuenta cuántos sorteos han pasado desde la última vez que salió, y "Cercanía" lo divide entre su promedio.<br><b>En Tris</b> el análisis es por posición: las tarjetas se agrupan en las 5 posiciones del resultado (de izquierda a derecha) y cada una muestra los dígitos 0 al 9. Los sorteos antiguos solo traen 4 posiciones; la quinta cuenta desde que aparece en tus datos.</div>
+    <div id="totInfo" class="small" style="margin-bottom:8px"></div>
+    <div id="totGrid"></div>
+    <h3 class="sec">Tabla completa</h3>
+    <table id="tblTot"><thead></thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="top10">
+    <div class="how"><b>¿Qué muestra esta ventana?</b> Los 10 números que ya están en su punto de volver, según su historial. <b>Cercanía</b> = sorteos desde la última vez ÷ promedio de espera. Cerca de 1 significa que ya pasó más o menos lo que ese número suele tardar; menos de 0.8, todavía le falta; más de 1.2, va retrasado. El medidor de cada cupón tiene una raya al centro: ahí está el 1.<br>El <b>boleto sugerido</b> junta los mejores de la lista (en Tris, el mejor dígito de cada posición) y las variantes mezclan los candidatos. Es un resumen del historial: cada sorteo es independiente y esto no garantiza ningún resultado.</div>
+    <div class="actions">
+      <button id="exportTopCsv" class="ok">⬇ Exportar Top 10 a CSV</button>
+      <button id="exportAllCsv" class="ghost">⬇ Exportar tabla completa a CSV</button>
+    </div>
+    <div id="mainTicket"></div>
+    <div class="actions"><button id="genBtn" class="ok">🎲 Generar 4 variantes</button></div>
+    <div id="variants" class="vgrid"></div>
+    <h3 class="sec">Top 10 en cupones</h3>
+    <div id="tickets" class="tgrid"></div>
+    <h3 class="sec">Detalle</h3>
+    <table id="tblTop"><thead>
+      <tr><th>#</th><th>Número</th><th>Veces que salió</th><th>Promedio de espera</th><th>Sorteos desde entonces</th><th>Cercanía</th><th>Estado</th></tr>
+    </thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="promAnual">
+    <div class="how"><b>¿Qué muestra esta ventana?</b> El promedio de espera año por año. Para cada año se promedian las esperas que terminaron en ese año (el número volvió a salir ese año). Elige un número para ver su propia gráfica, o "Todos" para el promedio general del juego. Si la línea sube, ese número se estaba tardando más en volver.</div>
+    <div class="controls"><label>Ver: <select id="selAnu"></select></label></div>
+    <canvas id="chartAnual" width="1100" height="340"></canvas>
+    <p class="small" id="chartNote"></p>
+    <table id="tblAnual"><thead><tr><th>Año</th><th>Promedio de espera (sorteos)</th><th>Veces que volvió a salir</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="prom5">
+    <div class="how"><b>¿Qué muestra esta ventana?</b> Lo mismo que la ventana anterior, pero agrupado de 5 en 5 años (1995–1999, 2000–2004, etc.). Sirve para ver la tendencia sin el ruido de cada año.</div>
+    <div class="controls"><label>Ver: <select id="selQ5"></select></label></div>
+    <table id="tbl5"><thead><tr><th>Quinquenio</th><th>Promedio de espera (sorteos)</th><th>Veces que volvió a salir</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="admin">
+    <div class="how"><b>¿Qué hace esta ventana?</b> Agrega el resultado de un sorteo nuevo al juego elegido, sin volver a cargar los CSV. Escribe el concurso (solo número), la fecha y los números. Al guardar se recalcula todo: cambia el "sorteos desde entonces" de cada número y la ventana 3.</div>
+    <div class="form-grid" id="formSorteo">
+      <label>Concurso <input id="fConcurso" type="text" inputmode="numeric" placeholder="ej. 4299"></label>
+      <label>Fecha <input id="fFecha" type="date"></label>
+      <label>N1 <input id="fN1" type="number"></label>
+      <label>N2 <input id="fN2" type="number"></label>
+      <label>N3 <input id="fN3" type="number"></label>
+      <label>N4 <input id="fN4" type="number"></label>
+      <label>N5 <input id="fN5" type="number"></label>
+      <label>N6 <input id="fN6" type="number"></label>
+      <label>Bolsa <input id="fBolsa" type="number" min="0" placeholder="opcional"></label>
+    </div>
+    <button id="addBtn">Guardar y recalcular</button>
+    <div class="err" id="addErr"></div>
+    <h3 class="sec">Sorteos agregados a mano</h3>
+    <table id="tblManual"><thead>
+      <tr><th>Concurso</th><th>Fecha</th><th>Números</th><th>Bolsa</th><th>Acción</th></tr>
+    </thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel" id="respaldos">
+    <div class="how"><b>¿Para qué sirve esta ventana?</b> Los datos viven en este navegador. Aquí los respaldas o los mueves a otro navegador o computadora.</div>
+    <div class="card-block">
+      <h3>⬇ Respaldo completo (JSON)</h3>
+      <p class="small">Guarda los sorteos de los 6 juegos (los de los CSV y los agregados a mano) en un solo archivo.</p>
+      <button id="exportJson" class="ok">Descargar respaldo JSON</button>
+    </div>
+    <div class="card-block">
+      <h3>⬆ Importar respaldo (JSON)</h3>
+      <p class="small">Suma los sorteos del respaldo a cada juego sin duplicar (se compara por concurso) y recalcula todo.</p>
+      <input type="file" id="importJson" accept=".json">
+      <div class="err" id="importErr"></div>
+    </div>
+    <div class="card-block">
+      <h3>🧾 Histórico del juego actual (CSV)</h3>
+      <p class="small">Descarga los sorteos del juego elegido con el mismo formato de tus CSV originales.</p>
+      <button id="exportHistCsv" class="ghost">Descargar histórico CSV</button>
+    </div>
+    <div class="card-block">
+      <h3>🧹 Limpiar todo</h3>
+      <p class="small">Borra los datos de los 6 juegos y la sesión guardada.</p>
+      <button id="wipeAll" class="danger">Borrar TODO y reiniciar</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===== CORE-START ===== */
+const GAMES = {
+  melate:    {name:'Melate',       n:6, min:1, max:56, prod:40},
+  revancha:  {name:'Revancha',     n:6, min:1, max:56, prod:41},
+  revanchita:{name:'Revanchita',   n:6, min:1, max:56, prod:34},
+  retro:     {name:'Melate Retro', n:6, min:1, max:39, prod:30},
+  chispazo:  {name:'Chispazo',     n:5, min:1, max:28, prod:''},
+  tris:      {name:'Tris',         n:5, min:0, max:9,  prod:60, tris:true}
+};
+function parseFecha(s){
+  if(!s) return new Date(0);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+  const [d,m,y]=s.split('/').map(Number); return new Date(y,m-1,d);
+}
+function toDMY(date){ return `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}/${date.getFullYear()}`; }
+function normFecha(s){ if(!s) return ''; const d=parseFecha(String(s).trim()); return (isNaN(d)||d.getTime()===0)?'':toDMY(d); }
+function parseCSV(text){
+  const lines = text.replace(/^\uFEFF/,'').trim().split(/\r?\n/);
+  const header = lines[0].split(',').map(h=>h.trim().toUpperCase());
+  const out = [];
+  for(let i=1;i<lines.length;i++){
+    const c = lines[i].split(',');
+    if(c.length<3) continue;
+    const o = {}; header.forEach((h,j)=> o[h]=(c[j]||'').trim()); out.push(o);
+  }
+  return out;
+}
+function gameFromName(name){
+  const n=name.toLowerCase();
+  if(n.includes('revanchita')) return 'revanchita';
+  if(n.includes('revancha')) return 'revancha';
+  if(n.includes('retro')) return 'retro';
+  if(/chispazo|chizpaso/.test(n)) return 'chispazo';
+  if(n.includes('tris')) return 'tris';
+  if(n.includes('melate')) return 'melate';
+  return null;
+}
+// Las columnas de números se llaman R1..Rn o F1..Fn según el juego; se toman las primeras n (el adicional queda fuera).
+function rowsFromCSV(game,text){
+  const G=GAMES[game], recs=parseCSV(text); if(!recs.length) return [];
+  const cols = Object.keys(recs[0]).filter(k=>/^[RF]\d+$/.test(k)).sort((a,b)=>a.slice(1)-b.slice(1)).slice(0,G.n);
+  if(cols.length!==G.n) return [];
+  const okNum = n => n!==null && Number.isInteger(n) && n>=G.min && n<=G.max;
+  return recs.map(r=>({concurso:r.CONCURSO||'', fecha:normFecha(r.FECHA), nums:cols.map(k=>r[k]===''?null:Number(r[k])), bolsa:Number(r.BOLSA||0)}))
+    .filter(r=> r.fecha && /^\d+$/.test(r.concurso) && (G.tris ? r.nums.slice(0,4).every(okNum) && (r.nums[4]===null||okNum(r.nums[4])) : r.nums.every(okNum)));
+}
+const unitsOf = G => G.tris ? Array.from({length:50},(_,i)=>i) : Array.from({length:G.max},(_,i)=>i+1);
+// Espera = diferencia de concurso entre dos apariciones seguidas (domingo -> domingo con miércoles y viernes en medio = 3).
+// Tris: unidad u = posición*10 + dígito.
+function computeStats(rows,G){
+  rows.forEach(r=> r.pos=Number(r.concurso));
+  rows.sort((a,b)=>a.pos-b.pos);
+  const units=unitsOf(G), seq={}, ap={}, sum={}, mx={}, lastI={};
+  units.forEach(u=>{ seq[u]=[]; ap[u]=0; sum[u]=0; mx[u]=0; });
+  rows.forEach((r,i)=>{
+    const hit = G.tris ? r.nums.map((d,p)=> d==null?-1:p*10+d).filter(x=>x>=0) : r.nums;
+    for(const u of hit){
+      if(seq[u]===undefined) continue;
+      ap[u]++;
+      if(lastI[u]!==undefined){ const g=r.pos-rows[lastI[u]].pos; seq[u].push({i,p:lastI[u],g}); sum[u]+=g; if(g>mx[u]) mx[u]=g; }
+      lastI[u]=i;
+    }
+  });
+  const lastPos = rows.length ? rows[rows.length-1].pos : 0, stats={};
+  units.forEach(u=>{
+    const n=seq[u].length, prom=n?sum[u]/n:null, li=lastI[u], ult=li!==undefined?rows[li]:null, desde=ult?lastPos-ult.pos:null;
+    stats[u]={apariciones:ap[u], prom, max:mx[u], ultima:ult, desdeUltima:desde, cercania:(prom&&desde!=null)?desde/prom:null};
+  });
+  return {seq,stats};
+}
+function sortedArr(stats,G){
+  return unitsOf(G).map(u=>({u,...stats[u]})).filter(x=>x.cercania!=null).sort((a,b)=>Math.abs(a.cercania-1)-Math.abs(b.cercania-1));
+}
+// Tris: el mejor dígito de cada posición (cada posición se compara solo consigo misma). Demás juegos: los n mejores números.
+function bestCombo(arr,G){
+  if(G.tris) return [0,1,2,3,4].map(p=>arr.find(x=>Math.floor(x.u/10)===p)).filter(Boolean).map(x=>({v:x.u%10,tag:'P'+(Math.floor(x.u/10)+1),prom:x.prom,desde:x.desdeUltima}));
+  return arr.slice(0,G.n).map(x=>({v:x.u,tag:'',prom:x.prom,desde:x.desdeUltima})).sort((a,b)=>a.v-b.v);
+}
+/* ===== CORE-END ===== */
+
+// ================= CONFIG =================
+const ADMIN_HASH = "b413ac6cab34f06c0569f601c009046bb33cca4992e7712987add0e04391076b"; // SHA-256 de correo|clave (no va en texto plano)
+const LS='sorteos2_', LS_SES='sorteos2_sesion', LS_JUEGO='sorteos2_juego';
+const S = {juego:'melate', rows:[], seq:{}, stats:{}, user:null, filtro:'all', top:[], arr:[]};
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const G = () => GAMES[S.juego];
+const U = () => unitsOf(G());
+const L = u => G().tris ? `P${Math.floor(u/10)+1}·${u%10}` : u;
+const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const csvEscape = v => { const s=String(v??''); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+const cls = c => c==null ? '' : c<0.8 ? 'ok' : c>1.2 ? 'bad' : 'warn';
+const estado = c => c<0.8 ? 'Aún le falta' : c>1.2 ? 'Retrasado' : 'En punto';
+async function sha(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+function setStatus(txt,c){ const el=$('#status'); el.textContent=txt; el.style.borderColor = c==='ok'?'#19d3c5':c==='bad'?'#ff2e93':c==='warn'?'#ffc01e':''; }
+
+// ================= SESIÓN =================
+function loadSession(){ try{return JSON.parse(localStorage.getItem(LS_SES)||'null');}catch{return null;} }
+function applyUser(){
+  const u=S.user;
+  if(!u){ $('#loginOverlay').style.display='flex'; return; }
+  $('#loginOverlay').style.display='none';
+  $('#userBadge').innerHTML = u.admin ? `<span class="admin-badge">👑 Admin: ${esc(u.email)}</span>` : 'Invitado (solo lectura)';
+  $('#tabAdmin').style.display = $('#tabRespaldos').style.display = u.admin ? 'inline-block' : 'none';
+  ['#files','#clearBtn','#addBtn','#exportJson','#importJson','#exportHistCsv','#wipeAll','#exportTopCsv','#exportAllCsv'].forEach(id=>{ const el=$(id); if(el) el.disabled=!u.admin; });
+  if(!u.admin && ['admin','respaldos'].some(t=>$('#'+t).classList.contains('active'))) $('#tabs button').click();
+}
+$('#loginBtn').addEventListener('click', async ()=>{
+  const email=$('#loginUser').value.trim().toLowerCase(), pass=$('#loginPass').value;
+  try{
+    if(await sha(email+'|'+pass)===ADMIN_HASH){ S.user={email,admin:true}; localStorage.setItem(LS_SES,JSON.stringify(S.user)); $('#loginErr').textContent=''; applyUser(); }
+    else $('#loginErr').textContent='Credenciales incorrectas.';
+  }catch{ $('#loginErr').textContent='El navegador no pudo verificar la clave. Abre la página desde https o como archivo local.'; }
+});
+$('#loginPass').addEventListener('keydown', e=>{ if(e.key==='Enter') $('#loginBtn').click(); });
+$('#guestBtn').addEventListener('click', ()=>{ S.user={email:'invitado',admin:false}; localStorage.setItem(LS_SES,JSON.stringify(S.user)); applyUser(); });
+$('#logoutBtn').addEventListener('click', ()=>{ localStorage.removeItem(LS_SES); S.user=null; applyUser(); });
+
+// ================= PERSISTENCIA (un almacén por juego) =================
+function saveRows(g,rows){
+  try{ localStorage.setItem(LS+g, JSON.stringify(rows.map(r=>[r.concurso,r.fecha,r.nums,r.bolsa||0,r.manual?1:0]))); return true; }
+  catch{ setStatus('⚠ No cupo en el almacenamiento del navegador: '+GAMES[g].name+' solo durará esta sesión.','warn'); return false; }
+}
+function loadRows(g){
+  try{ return JSON.parse(localStorage.getItem(LS+g)||'[]').map(a=>({concurso:String(a[0]),fecha:a[1],nums:a[2],bolsa:a[3],manual:!!a[4]})); }
+  catch{ return []; }
+}
+
+// ================= CARGA DE CSV =================
+$('#files').addEventListener('change', async e=>{
+  if(!S.user?.admin) return;
+  const res=[];
+  for(const f of [...e.target.files]){
+    const g = gameFromName(f.name) || S.juego;
+    const rows = rowsFromCSV(g, await f.text());
+    if(!rows.length){ res.push(`${f.name}: sin filas válidas`); continue; }
+    const cur = g===S.juego ? S.rows : loadRows(g);
+    const ex = new Set(cur.map(r=>r.concurso));
+    const nuevas = rows.filter(r=>!ex.has(r.concurso));
+    const all = cur.concat(nuevas);
+    saveRows(g,all);
+    if(g===S.juego) S.rows=all;
+    res.push(`${GAMES[g].name}: +${nuevas.length}`);
+  }
+  e.target.value='';
+  rebuild(); setStatus('✅ '+res.join(' · '), res.some(x=>x.includes('sin filas'))?'warn':'ok');
+});
+$('#clearBtn').addEventListener('click', ()=>{
+  if(!S.user?.admin) return;
+  if(!confirm('¿Borrar los datos de '+G().name+' (CSV y agregados a mano)?')) return;
+  S.rows=[]; localStorage.removeItem(LS+S.juego); rebuild(); setStatus('Datos de '+G().name+' borrados.','warn');
+});
+
+// ================= JUEGO =================
+function fixForm(){
+  const g=G();
+  for(let i=1;i<=6;i++){ const el=$('#fN'+i); el.parentElement.style.display=i<=g.n?'':'none'; el.min=g.min; el.max=g.max; }
+}
+function setJuego(j){
+  S.juego=j; localStorage.setItem(LS_JUEGO,j);
+  S.rows=loadRows(j); S.filtro='all'; fixForm(); rebuild();
+  setStatus(S.rows.length ? `${G().name}: ${S.rows.length} sorteos guardados.` : `${G().name}: sin datos. Carga su CSV.`, S.rows.length?'ok':'');
+}
+$('#juego').addEventListener('change', e=>setJuego(e.target.value));
+
+// ================= AGREGAR SORTEO =================
+$('#addBtn').addEventListener('click', ()=>{
+  if(!S.user?.admin) return;
+  const err=$('#addErr'); err.textContent='';
+  const g=G(), concurso=$('#fConcurso').value.trim(), fecha=$('#fFecha').value;
+  if(!/^\d+$/.test(concurso)){ err.textContent='El concurso debe ser un número (ej. 4299).'; return; }
+  if(!fecha){ err.textContent='Falta la fecha.'; return; }
+  const nums=[];
+  for(let i=1;i<=g.n;i++){
+    const raw=$('#fN'+i).value, v=Number(raw);
+    if(raw===''||!Number.isInteger(v)||v<g.min||v>g.max){ err.textContent=`${g.tris?'Posición':'Número'} ${i} inválido (${g.min}–${g.max}).`; return; }
+    nums.push(v);
+  }
+  if(!g.tris && new Set(nums).size!==nums.length){ err.textContent='Hay números repetidos.'; return; }
+  if(S.rows.some(r=>r.concurso===concurso)){ err.textContent='Ese concurso ya existe en '+g.name+'.'; return; }
+  S.rows.push({concurso, fecha:normFecha(fecha), nums, bolsa:Number($('#fBolsa').value||0), manual:true});
+  saveRows(S.juego,S.rows); rebuild();
+  setStatus(`✅ Concurso ${concurso} agregado a ${g.name} y todo recalculado.`,'ok');
+  for(let i=1;i<=6;i++) $('#fN'+i).value=''; $('#fBolsa').value='';
+});
+function renderManual(){
+  const tb=$('#tblManual tbody'), man=S.rows.filter(r=>r.manual);
+  if(!man.length){ tb.innerHTML='<tr><td colspan="5">Sin sorteos agregados a mano.</td></tr>'; return; }
+  tb.innerHTML = man.map(m=>`<tr><td>${esc(m.concurso)}</td><td>${esc(m.fecha)}</td><td>${m.nums.map(esc).join(' - ')}</td><td>${esc(m.bolsa||0)}</td><td><button class="danger" data-del="${esc(m.concurso)}">Eliminar</button></td></tr>`).join('');
+  tb.querySelectorAll('button[data-del]').forEach(b=>b.addEventListener('click',()=>{
+    S.rows=S.rows.filter(r=>!(r.manual && r.concurso===b.dataset.del));
+    saveRows(S.juego,S.rows); rebuild(); setStatus('Sorteo eliminado.','warn');
+  }));
+}
+
+// ================= RECALCULAR =================
+function rebuild(){
+  const c=computeStats(S.rows,G()); S.seq=c.seq; S.stats=c.stats;
+  const last=S.rows[S.rows.length-1];
+  $('#juegoInfo').textContent = last ? `${G().name}: ${S.rows.length} sorteos · último concurso ${last.concurso} (${last.fecha})` : `${G().name}: sin datos.`;
+  renderSecuencias(); renderPromTotal(); renderTop10(); fillFiltro(); renderPromAnual(); renderProm5(); renderManual(); renderPremier();
+}
+
+// ================= 1 · ESPERAS =================
+const curUnit = () => G().tris ? (Number($('#selNum').value)-1)*10+Number($('#selDig').value) : Number($('#selNum').value);
+function renderSecuencias(){
+  const g=G(), sn=$('#selNum'), sd=$('#selDig'), pn=sn.value, pd=sd.value;
+  $('#lblDig').style.display = g.tris?'':'none';
+  $('#lblNumTxt').textContent = g.tris?'Posición:':'Número:';
+  sn.innerHTML = g.tris ? [1,2,3,4,5].map(p=>`<option value="${p}">Posición ${p}</option>`).join('') : U().map(u=>`<option value="${u}">${u}</option>`).join('');
+  sd.innerHTML = [0,1,2,3,4,5,6,7,8,9].map(d=>`<option value="${d}">${d}</option>`).join('');
+  if([...sn.options].some(o=>o.value===pn)) sn.value=pn;
+  if(pd!=='') sd.value=pd;
+  sn.onchange=sd.onchange=paintSecuencias; paintSecuencias();
+}
+function paintSecuencias(){
+  const u=curUnit(), seqs=S.seq[u]||[], st=S.stats[u]; if(!st) return;
+  const n=seqs.length;
+  $('#tblSeq tbody').innerHTML = n ? seqs.slice(-300).reverse().map((s,j)=>{
+    const cur=S.rows[s.i], prev=S.rows[s.p], c=s.g/st.prom;
+    return `<tr><td>${n-j}</td><td>${esc(prev.concurso)} <span class="small">(${esc(prev.fecha)})</span></td><td>${esc(cur.concurso)} <span class="small">(${esc(cur.fecha)})</span></td><td><b>${s.g}</b></td><td><span class="tag ${cls(c)}">${c.toFixed(2)}</span></td></tr>`;
+  }).join('') : '<tr><td colspan="5">Todavía no hay dos apariciones para medir una espera.</td></tr>';
+  $('#seqNote').textContent = n>300 ? `Se muestran las últimas 300 de ${n} esperas; el promedio usa todas.` : '';
+  const stat=(v,t)=>`<div class="stat"><b>${v}</b><span>${t}</span></div>`;
+  $('#seqInfo').innerHTML = [
+    stat(L(u), G().tris?'posición · dígito':'número'),
+    stat(st.apariciones,'veces que salió'),
+    stat(st.prom?st.prom.toFixed(2):'—','sorteos de espera en promedio'),
+    stat(st.max||'—','mayor espera'),
+    stat(st.ultima?esc(st.ultima.fecha):'—','última vez que salió'),
+    stat(st.desdeUltima??'—','sorteos desde entonces'),
+    stat(st.cercania!=null?st.cercania.toFixed(2):'—','cercanía')
+  ].join('');
+}
+
+// ================= 2 · PROMEDIO TOTAL =================
+function renderPromTotal(){
+  const g=G(), st=u=>S.stats[u]||{};
+  const card=(u,l)=>{ const s=st(u); return `<div class="num-card"><div class="small">${l}</div><b>${s.prom?s.prom.toFixed(1):'—'}</b><div class="small">${s.apariciones||0} veces</div></div>`; };
+  $('#totGrid').innerHTML = g.tris
+    ? [0,1,2,3,4].map(p=>`<h4 class="pos">Posición ${p+1}</h4><div class="grid">${[0,1,2,3,4,5,6,7,8,9].map(d=>card(p*10+d,'Dígito '+d)).join('')}</div>`).join('')
+    : `<div class="grid">${U().map(u=>card(u,u)).join('')}</div>`;
+  $('#tblTot thead').innerHTML = `<tr>${g.tris?'<th>Posición</th><th>Dígito</th>':'<th>Número</th>'}<th>Veces que salió</th><th>Promedio de espera (sorteos)</th><th>Mayor espera</th><th>Última vez</th><th>Sorteos desde entonces</th><th>Cercanía</th></tr>`;
+  $('#tblTot tbody').innerHTML = U().map(u=>{
+    const s=st(u), c=s.cercania;
+    const lead = g.tris ? `<td><b>${Math.floor(u/10)+1}</b></td><td><b>${u%10}</b></td>` : `<td><b>${u}</b></td>`;
+    return `<tr>${lead}<td>${s.apariciones||0}</td><td>${s.prom?s.prom.toFixed(2):'—'}</td><td>${s.max||'—'}</td><td>${s.ultima?esc(s.ultima.fecha):'—'}</td><td>${s.desdeUltima??'—'}</td><td>${c!=null?`<span class="tag ${cls(c)}">${c.toFixed(2)}</span>`:'—'}</td></tr>`;
+  }).join('');
+  $('#totInfo').textContent = `${S.rows.length} sorteos analizados de ${g.name}.`;
+}
+
+// ================= 3 · TOP 10 Y BOLETOS =================
+function renderTop10(){
+  const arr = U().map(u=>({u,...S.stats[u]})).filter(x=>x.cercania!=null).sort((a,b)=>Math.abs(a.cercania-1)-Math.abs(b.cercania-1));
+  const top = arr.slice(0,10); S.top=top; S.arr=arr;
+  $('#tblTop tbody').innerHTML = top.map((x,i)=>`<tr><td>${i+1}</td><td><b>${L(x.u)}</b></td><td>${x.apariciones}</td><td>${x.prom.toFixed(2)}</td><td>${x.desdeUltima}</td><td><span class="tag ${cls(x.cercania)}">${x.cercania.toFixed(2)}</span></td><td>${estado(x.cercania)}</td></tr>`).join('');
+  renderTickets(top);
+}
+function balls(list){ return list.map((n,i)=>`<span class="ball c${i%6}" style="--d:${i*90}ms">${n}</span>`).join(''); }
+function combo(rand){
+  const g=G(), arr=S.arr;
+  if(g.tris) return [0,1,2,3,4].map(p=>{ const c=arr.filter(x=>Math.floor(x.u/10)===p); const x=c[rand?Math.floor(Math.random()*Math.min(3,c.length)):0]; return x?x.u%10:'–'; });
+  const pool=arr.slice(0,10).map(x=>x.u);
+  return (rand?pool.sort(()=>Math.random()-.5):pool).slice(0,g.n).sort((a,b)=>a-b);
+}
+function ticket(nums,title,tag,big){
+  return `<div class="ticket${big?' big':''}"><div class="main"><div class="tt">${title}</div><div class="balls">${balls(nums)}</div></div><div class="stub"><b>${tag}</b><span>${G().name}</span></div></div>`;
+}
+function renderTickets(top){
+  const mt=$('#mainTicket'); $('#variants').innerHTML='';
+  if(!top.length){ mt.innerHTML='<p class="small">Carga el CSV de este juego para generar tus boletos.</p>'; $('#tickets').innerHTML=''; return; }
+  mt.innerHTML = ticket(combo(false),'Boleto sugerido · próximo sorteo','★',true);
+  $('#tickets').innerHTML = top.map((x,i)=>{
+    const c=x.cercania, k=c<0.8?'f':c>1.2?'r':'p';
+    return `<div class="tk ${k}"><span class="rk">#${i+1}</span><div class="num">${L(x.u)}</div><div class="meter"><i style="width:${Math.min(100,Math.round(c*50))}%"></i></div><div class="est">${estado(c)}</div><div class="meta">sale cada ${x.prom.toFixed(1)} · hace ${x.desdeUltima}</div></div>`;
+  }).join('');
+}
+$('#genBtn').addEventListener('click',()=>{ $('#variants').innerHTML=[1,2,3,4].map(i=>ticket(combo(true),'Variante '+i,'#'+i,false)).join(''); });
+
+// ================= ★ BOLETOS PREMIER (todos los juegos) =================
+const PMC={};
+const PMCOL={melate:['#ffc01e','#ff7a1a'],revancha:['#ff7ab8','#ffb13d'],revanchita:['#19d3c5','#8ae6b0'],retro:['#ffd166','#ff9a76'],chispazo:['#7dd3fc','#19d3c5'],tris:['#c4a1ff','#ff7ab8']};
+function ticketPM(k,g,items){
+  const body = items
+    ? items.map((it,i)=>`<div class="bw"><span class="ball c${i%6}" style="--d:${i*90}ms">${it.v}</span><span class="cap">${it.tag?`<b>${it.tag}</b><br>`:''}cada ${it.prom.toFixed(1)}<br>hace ${it.desde}</span></div>`).join('')
+    : `<p class="small" style="color:#2a0a3d">Sin datos: carga el CSV de ${g.name}.</p>`;
+  const c=PMCOL[k];
+  return `<div class="ticket big pm" style="--g1:${c[0]};--g2:${c[1]}"><div class="main"><div class="tt">${g.name}${g.tris?' · por posición':''}</div><div class="balls">${body}</div></div><div class="stub"><b>${g.name}</b><span>★ premier</span></div></div>`;
+}
+function renderPremier(){
+  $('#premierGrid').innerHTML = Object.keys(GAMES).map(k=>{
+    const g=GAMES[k]; let stats;
+    if(k===S.juego) stats=S.stats;
+    else {
+      const raw=localStorage.getItem(LS+k)||'', c=PMC[k];
+      if(c && c.len===raw.length) stats=c.stats;
+      else { const rows=loadRows(k); stats=rows.length?computeStats(rows,g).stats:null; PMC[k]={len:raw.length,stats}; }
+    }
+    const arr = stats ? sortedArr(stats,g) : [];
+    return ticketPM(k,g,arr.length?bestCombo(arr,g):null);
+  }).join('');
+}
+
+// ================= 4 y 5 · POR AÑO / QUINQUENIO =================
+function periodStats(keyFn){
+  const units = S.filtro==='all' ? U() : [Number(S.filtro)], m={};
+  for(const u of units) for(const s of (S.seq[u]||[])){
+    const k=keyFn(Number(S.rows[s.i].fecha.slice(-4))); (m[k]=m[k]||{sum:0,n:0}); m[k].sum+=s.g; m[k].n++;
+  }
+  return Object.keys(m).map(Number).sort((a,b)=>a-b).map(k=>[k,m[k].sum/m[k].n,m[k].n]);
+}
+function fillFiltro(){
+  const g=G();
+  for(const id of ['#selAnu','#selQ5']){
+    const sel=$(id);
+    sel.innerHTML = '<option value="all">Todos (promedio general)</option>' + U().map(u=>`<option value="${u}">${g.tris?'Posición '+(Math.floor(u/10)+1)+' · dígito '+(u%10):'Número '+u}</option>`).join('');
+    sel.value=S.filtro;
+    sel.onchange=()=>{ S.filtro=sel.value; $('#selAnu').value=$('#selQ5').value=S.filtro; renderPromAnual(); renderProm5(); };
+  }
+}
+function renderPromAnual(){
+  const pts=periodStats(y=>y);
+  $('#tblAnual tbody').innerHTML = pts.length ? pts.map(p=>`<tr><td>${p[0]}</td><td>${p[1].toFixed(2)}</td><td>${p[2]}</td></tr>`).join('') : '<tr><td colspan="3">Sin datos.</td></tr>';
+  drawChart(pts);
+}
+function renderProm5(){
+  const pts=periodStats(y=>Math.floor(y/5)*5);
+  $('#tbl5 tbody').innerHTML = pts.length ? pts.map(p=>`<tr><td>${p[0]}–${p[0]+4}</td><td>${p[1].toFixed(2)}</td><td>${p[2]}</td></tr>`).join('') : '<tr><td colspan="3">Sin datos.</td></tr>';
+}
+function drawChart(pts){
+  const cv=$('#chartAnual'), ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H); $('#chartNote').textContent='';
+  if(!pts.length) return;
+  const pad={l:48,r:20,t:20,b:32}, xs=pts.map(p=>p[0]), mn=Math.min(...xs), mxX=Math.max(...xs);
+  const maxV=Math.max(...pts.map(p=>p[1]))*1.15, avg=pts.reduce((a,p)=>a+p[1]*p[2],0)/pts.reduce((a,p)=>a+p[2],0);
+  const X=v=>pad.l+(mxX===mn?.5:(v-mn)/(mxX-mn))*(W-pad.l-pad.r), Y=v=>H-pad.b-(v/maxV)*(H-pad.t-pad.b);
+  ctx.font='12px sans-serif'; ctx.fillStyle='#b9a6dc'; ctx.strokeStyle='#3d2468'; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){ const v=maxV*i/4, y=Y(v); ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke(); ctx.fillText(v.toFixed(1),6,y+4); }
+  const step=Math.ceil(pts.length/14); pts.forEach((p,i)=>{ if(i%step===0) ctx.fillText(p[0],X(p[0])-14,H-10); });
+  ctx.setLineDash([6,5]); ctx.strokeStyle='#19d3c5'; ctx.beginPath(); ctx.moveTo(pad.l,Y(avg)); ctx.lineTo(W-pad.r,Y(avg)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle='#ffc01e'; ctx.lineWidth=3; ctx.beginPath(); pts.forEach((p,i)=> i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1]))); ctx.stroke();
+  ctx.fillStyle='#ff2e93'; pts.forEach(p=>{ ctx.beginPath(); ctx.arc(X(p[0]),Y(p[1]),4,0,7); ctx.fill(); });
+  $('#chartNote').textContent = `Línea dorada: promedio de cada año. Línea punteada turquesa: promedio de toda la historia (${avg.toFixed(2)} sorteos).`;
+}
+
+// ================= EXPORTAR / IMPORTAR =================
+function download(name,text,mime='text/plain'){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+const hoy = () => new Date().toISOString().slice(0,10);
+$('#exportTopCsv').addEventListener('click',()=>{
+  if(!S.user?.admin) return;
+  if(!S.top.length){ setStatus('Nada que exportar (Top 10 vacío).','warn'); return; }
+  const lines=['Rank,Número,Apariciones,Promedio,Sorteos_desde_ultima,Cercania,Estado'];
+  S.top.forEach((x,i)=> lines.push([i+1,L(x.u),x.apariciones,x.prom.toFixed(2),x.desdeUltima,x.cercania.toFixed(2),estado(x.cercania)].map(csvEscape).join(',')));
+  download(`top10_${S.juego}_${hoy()}.csv`,lines.join('\n'),'text/csv');
+});
+$('#exportAllCsv').addEventListener('click',()=>{
+  if(!S.user?.admin) return;
+  const lines=['Número,Apariciones,Promedio,Mayor_espera,Ultima_aparicion,Sorteos_desde_ultima,Cercania'];
+  U().forEach(u=>{ const s=S.stats[u]||{}; lines.push([L(u),s.apariciones||0,s.prom?s.prom.toFixed(2):'',s.max||'',s.ultima?s.ultima.fecha:'',s.desdeUltima??'',s.cercania!=null?s.cercania.toFixed(2):''].map(csvEscape).join(',')); });
+  download(`tabla_completa_${S.juego}_${hoy()}.csv`,lines.join('\n'),'text/csv');
+});
+$('#exportJson').addEventListener('click',()=>{
+  if(!S.user?.admin) return;
+  const games={}; for(const k of Object.keys(GAMES)) games[k]=(k===S.juego?S.rows:loadRows(k)).map(r=>({concurso:r.concurso,fecha:r.fecha,nums:r.nums,bolsa:r.bolsa||0,manual:!!r.manual}));
+  download(`respaldo_sorteos_${hoy()}.json`,JSON.stringify({meta:{exportado:new Date().toISOString(),version:2},games}),'application/json');
+  setStatus('✅ Respaldo JSON descargado.','ok');
+});
+$('#importJson').addEventListener('change', async e=>{
+  if(!S.user?.admin) return;
+  const err=$('#importErr'); err.textContent='';
+  const f=e.target.files[0]; if(!f) return;
+  try{
+    const obj=JSON.parse(await f.text());
+    const games = obj.games || (Array.isArray(obj.rows) ? {[obj.meta?.juego||S.juego]:obj.rows} : null);
+    if(!games){ err.textContent='Formato JSON no reconocido.'; return; }
+    let added=0;
+    for(const k of Object.keys(games)){
+      if(!GAMES[k]||!Array.isArray(games[k])) continue;
+      const cur = k===S.juego ? S.rows : loadRows(k), ex=new Set(cur.map(r=>r.concurso));
+      for(const r of games[k]){
+        const fecha=normFecha(r.fecha);
+        if(!/^\d+$/.test(String(r.concurso))||!fecha||!Array.isArray(r.nums)||ex.has(String(r.concurso))) continue;
+        cur.push({concurso:String(r.concurso),fecha,nums:r.nums.map(n=>n==null?null:Number(n)),bolsa:Number(r.bolsa||0),manual:!!r.manual}); ex.add(String(r.concurso)); added++;
+      }
+      saveRows(k,cur); if(k===S.juego) S.rows=cur;
+    }
+    e.target.value=''; rebuild(); setStatus(`✅ Importados ${added} sorteos nuevos.`,'ok');
+  }catch(ex){ err.textContent='Error al leer el JSON: '+ex.message; }
+});
+$('#exportHistCsv').addEventListener('click',()=>{
+  if(!S.user?.admin) return;
+  const g=G(), head=['NPRODUCTO','CONCURSO',...Array.from({length:g.n},(_,i)=>'R'+(i+1)),'BOLSA','FECHA'], lines=[head.join(',')];
+  [...S.rows].sort((a,b)=>b.pos-a.pos).forEach(r=>lines.push([g.prod,r.concurso,...r.nums.map(n=>n??''),r.bolsa||0,r.fecha].map(csvEscape).join(',')));
+  download(`historico_${S.juego}_${hoy()}.csv`,lines.join('\n'),'text/csv');
+});
+$('#wipeAll').addEventListener('click',()=>{
+  if(!S.user?.admin) return;
+  if(!confirm('Esto borra los datos de los 6 juegos y la sesión. ¿Continuar?')) return;
+  for(const k of Object.keys(GAMES)) localStorage.removeItem(LS+k);
+  localStorage.removeItem(LS_SES); localStorage.removeItem(LS_JUEGO);
+  S.rows=[]; S.user=null; applyUser(); rebuild(); setStatus('Todo borrado.','warn');
+});
+
+// ================= PESTAÑAS E INICIO =================
+$$('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+  $$('#tabs button').forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  $$('.panel').forEach(p=>p.classList.remove('active')); $('#'+b.dataset.tab).classList.add('active');
+}));
+(function init(){
+  S.user=loadSession(); applyUser();
+  const j=localStorage.getItem(LS_JUEGO); S.juego = GAMES[j] ? j : 'melate';
+  $('#juego').value=S.juego; setJuego(S.juego);
+})();
+</script>
+</body>
+</html>
