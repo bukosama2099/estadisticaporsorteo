@@ -90,13 +90,17 @@ canvas{max-width:100%;background:#0e0420;border-radius:12px}
 .stat span{font-size:.74rem;color:var(--mut)}
 .pos{font:400 .95rem var(--disp);margin:18px 0 8px}
 .how b{color:inherit}
-.premier{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px 22px}
+.premier{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:10px 22px}
 .pm{background:linear-gradient(120deg,var(--g1),var(--g2));box-shadow:0 12px 30px #0006}
 .pm .ball{width:54px;height:54px;font-size:1.3rem}
 .pm .stub b{font-size:.95rem;word-break:break-word}
 .bw{display:flex;flex-direction:column;align-items:center;gap:5px}
 .cap{font-size:.68rem;font-weight:700;line-height:1.2;text-align:center}
 @media (max-width:600px){.premier{grid-template-columns:1fr}.pm .ball{width:46px;height:46px;font-size:1.1rem}}
+.tt-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.per{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;font-weight:700;color:#2a0a3d}
+.per select{width:auto;background:#fffc;color:#2a0a3d;border:1.5px solid #2a0a3d66;border-radius:10px;padding:4px 8px;font-size:.76rem;font-weight:700;cursor:pointer}
+.pm-note{margin-top:10px;font-size:.7rem;font-weight:700;opacity:.8}
 </style>
 </head>
 <body>
@@ -156,7 +160,7 @@ canvas{max-width:100%;background:#0e0420;border-radius:12px}
   <p class="small" style="margin-top:0">Puedes elegir los 6 CSV a la vez: cada archivo se asigna a su juego por el nombre (Melate, Revancha, Revanchita, Melate-Retro, Chispazo, Tris). El número adicional de Melate y Retro no se cuenta.</p>
 
   <section class="panel active" id="premier">
-    <div class="how"><b>¿Qué muestra esta ventana?</b> El boleto sugerido de <b>cada juego</b>, todos juntos. Cada boleto se calcula con los datos de su propio juego, sin importar cuál esté elegido arriba. Lleva los números que ya están más en su punto de volver (cercanía más cerca de 1). Debajo de cada bola ves cada cuántos sorteos suele salir ("cada") y hace cuántos sorteos salió por última vez ("hace").<br><b>Tris es el único distinto: se cuenta por posición.</b> Un 1 en la primera posición (1xxxx) solo se compara con las veces que salió un 1 en esa misma posición; un 1 en otro lugar (xx1xx) no cuenta. Por eso el boleto de Tris lleva el mejor dígito de cada una de las 5 posiciones (P1 a P5).<br>Es un resumen del historial: cada sorteo es independiente y esto no garantiza ningún resultado.</div>
+    <div class="how"><b>¿Qué muestra esta ventana?</b> El boleto sugerido de <b>cada juego</b>, todos juntos. Cada boleto se calcula con los datos de su propio juego, sin importar cuál esté elegido arriba. Lleva los números que ya están más en su punto de volver (cercanía más cerca de 1). Debajo de cada bola ves cada cuántos sorteos suele salir ("cada") y hace cuántos sorteos salió por última vez ("hace").<br><b>Tris es el único distinto: se cuenta por posición.</b> Un 1 en la primera posición (1xxxx) solo se compara con las veces que salió un 1 en esa misma posición; un 1 en otro lugar (xx1xx) no cuenta. Por eso el boleto de Tris lleva el mejor dígito de cada una de las 5 posiciones (P1 a P5).<br>Es un resumen del historial: cada sorteo es independiente y esto no garantiza ningún resultado.<br><b>Cada boleto tiene su propio selector "Años":</b> elige con cuántos años de historial se calcula (todo el histórico, el último año, 2 años…). Los años se cuentan hacia atrás desde el último sorteo de ese juego, y debajo de las bolas ves con cuántos sorteos se hizo.</div>
     <div id="premierGrid" class="premier"></div>
   </section>
 
@@ -182,7 +186,7 @@ canvas{max-width:100%;background:#0e0420;border-radius:12px}
   </section>
 
   <section class="panel" id="top10">
-    <div class="how"><b>¿Qué muestra esta ventana?</b> Los 10 números que ya están en su punto de volver, según su historial. <b>Cercanía</b> = sorteos desde la última vez ÷ promedio de espera. Cerca de 1 significa que ya pasó más o menos lo que ese número suele tardar; menos de 0.8, todavía le falta; más de 1.2, va retrasado. El medidor de cada cupón tiene una raya al centro: ahí está el 1.<br>El <b>boleto sugerido</b> junta los mejores de la lista (en Tris, el mejor dígito de cada posición) y las variantes mezclan los candidatos. Es un resumen del historial: cada sorteo es independiente y esto no garantiza ningún resultado.</div>
+    <div class="how"><b>¿Qué muestra esta ventana?</b> Los 10 números que ya están en su punto de volver, según su historial. <b>Cercanía</b> = sorteos desde la última vez ÷ promedio de espera. Cerca de 1 significa que ya pasó más o menos lo que ese número suele tardar; menos de 0.8, todavía le falta; más de 1.2, va retrasado. El medidor de cada cupón tiene una raya al centro: ahí está el 1.<br>El <b>boleto sugerido</b> junta los mejores de la lista (en Tris, el mejor dígito de cada posición) y las variantes mezclan los candidatos. Es un resumen del historial: cada sorteo es independiente y esto no garantiza ningún resultado.<br>El selector <b>"Años"</b> del boleto sugerido cambia con cuántos años de historial se calculan el boleto, las variantes y el Top 10 de esta ventana.</div>
     <div class="actions">
       <button id="exportTopCsv" class="ok">⬇ Exportar Top 10 a CSV</button>
       <button id="exportAllCsv" class="ghost">⬇ Exportar tabla completa a CSV</button>
@@ -338,12 +342,19 @@ function bestCombo(arr,G){
   if(G.tris) return [0,1,2,3,4].map(p=>arr.find(x=>Math.floor(x.u/10)===p)).filter(Boolean).map(x=>({v:x.u%10,tag:'P'+(Math.floor(x.u/10)+1),prom:x.prom,desde:x.desdeUltima}));
   return arr.slice(0,G.n).map(x=>({v:x.u,tag:'',prom:x.prom,desde:x.desdeUltima})).sort((a,b)=>a.v-b.v);
 }
+// Últimos N años, contados hacia atrás desde el último sorteo del juego (rows ordenadas por concurso).
+function rowsLastYears(rows,yrs){
+  if(!yrs||yrs==='all'||!rows.length) return rows;
+  const last=parseFecha(rows[rows.length-1].fecha), cut=new Date(last.getFullYear()-yrs,last.getMonth(),last.getDate());
+  let r=rows.filter(x=>parseFecha(x.fecha)>cut); if(r.length<30) r=rows.slice(-30);
+  return r.length===rows.length?rows:r;
+}
 /* ===== CORE-END ===== */
 
 // ================= CONFIG =================
 const ADMIN_HASH = "b413ac6cab34f06c0569f601c009046bb33cca4992e7712987add0e04391076b"; // SHA-256 de correo|clave (no va en texto plano)
 const LS='sorteos2_', LS_SES='sorteos2_sesion', LS_JUEGO='sorteos2_juego';
-const S = {juego:'melate', rows:[], seq:{}, stats:{}, user:null, filtro:'all', top:[], arr:[]};
+const S = {juego:'melate', rows:[], seq:{}, stats:{}, user:null, filtro:'all', perTop:'all', top:[], arr:[]};
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const G = () => GAMES[S.juego];
@@ -420,7 +431,7 @@ function fixForm(){
 }
 function setJuego(j){
   S.juego=j; localStorage.setItem(LS_JUEGO,j);
-  S.rows=loadRows(j); S.filtro='all'; fixForm(); rebuild();
+  S.rows=loadRows(j); S.filtro='all'; S.perTop='all'; fixForm(); rebuild();
   setStatus(S.rows.length ? `${G().name}: ${S.rows.length} sorteos guardados.` : `${G().name}: sin datos. Carga su CSV.`, S.rows.length?'ok':'');
 }
 $('#juego').addEventListener('change', e=>setJuego(e.target.value));
@@ -513,7 +524,7 @@ function renderPromTotal(){
 
 // ================= 3 · TOP 10 Y BOLETOS =================
 function renderTop10(){
-  const arr = U().map(u=>({u,...S.stats[u]})).filter(x=>x.cercania!=null).sort((a,b)=>Math.abs(a.cercania-1)-Math.abs(b.cercania-1));
+  const arr = sortedArr(statsFor(S.juego,S.perTop)||S.stats,G());
   const top = arr.slice(0,10); S.top=top; S.arr=arr;
   $('#tblTop tbody').innerHTML = top.map((x,i)=>`<tr><td>${i+1}</td><td><b>${L(x.u)}</b></td><td>${x.apariciones}</td><td>${x.prom.toFixed(2)}</td><td>${x.desdeUltima}</td><td><span class="tag ${cls(x.cercania)}">${x.cercania.toFixed(2)}</span></td><td>${estado(x.cercania)}</td></tr>`).join('');
   renderTickets(top);
@@ -525,13 +536,13 @@ function combo(rand){
   const pool=arr.slice(0,10).map(x=>x.u);
   return (rand?pool.sort(()=>Math.random()-.5):pool).slice(0,g.n).sort((a,b)=>a-b);
 }
-function ticket(nums,title,tag,big){
-  return `<div class="ticket${big?' big':''}"><div class="main"><div class="tt">${title}</div><div class="balls">${balls(nums)}</div></div><div class="stub"><b>${tag}</b><span>${G().name}</span></div></div>`;
+function ticket(nums,title,tag,big,extra){
+  return `<div class="ticket${big?' big':''}"><div class="main"><div class="tt-row"><div class="tt">${title}</div>${extra||''}</div><div class="balls">${balls(nums)}</div></div><div class="stub"><b>${tag}</b><span>${G().name}</span></div></div>`;
 }
 function renderTickets(top){
   const mt=$('#mainTicket'); $('#variants').innerHTML='';
   if(!top.length){ mt.innerHTML='<p class="small">Carga el CSV de este juego para generar tus boletos.</p>'; $('#tickets').innerHTML=''; return; }
-  mt.innerHTML = ticket(combo(false),'Boleto sugerido · próximo sorteo','★',true);
+  mt.innerHTML = ticket(combo(false),'Boleto sugerido · próximo sorteo','★',true,perSelHTML('pt',S.juego,S.perTop));
   $('#tickets').innerHTML = top.map((x,i)=>{
     const c=x.cercania, k=c<0.8?'f':c>1.2?'r':'p';
     return `<div class="tk ${k}"><span class="rk">#${i+1}</span><div class="num">${L(x.u)}</div><div class="meter"><i style="width:${Math.min(100,Math.round(c*50))}%"></i></div><div class="est">${estado(c)}</div><div class="meta">sale cada ${x.prom.toFixed(1)} · hace ${x.desdeUltima}</div></div>`;
@@ -542,26 +553,43 @@ $('#genBtn').addEventListener('click',()=>{ $('#variants').innerHTML=[1,2,3,4].m
 // ================= ★ BOLETOS PREMIER (todos los juegos) =================
 const PMC={};
 const PMCOL={melate:['#ffc01e','#ff7a1a'],revancha:['#ff7ab8','#ffb13d'],revanchita:['#19d3c5','#8ae6b0'],retro:['#ffd166','#ff9a76'],chispazo:['#7dd3fc','#19d3c5'],tris:['#c4a1ff','#ff7ab8']};
-function ticketPM(k,g,items){
+const PERPM={}; // años elegidos en cada boleto premier
+const perTxt = n => n==='all' ? 'todo el histórico' : n===1 ? 'el último año' : 'los últimos '+n+' años';
+function gameCtx(k){ // filas ordenadas de un juego + caché de estadísticas por periodo
+  const key = k===S.juego ? 'c'+S.rows.length+':'+(S.rows.length?S.rows[S.rows.length-1].concurso:'') : 'r'+(localStorage.getItem(LS+k)||'').length;
+  let c=PMC[k];
+  if(!c||c.key!==key){ const rows=k===S.juego?S.rows:loadRows(k); rows.forEach(r=>r.pos=Number(r.concurso)); rows.sort((a,b)=>a.pos-b.pos); c=PMC[k]={key,rows,st:{},n:{}}; }
+  return c;
+}
+function statsFor(k,per){
+  const c=gameCtx(k); if(!c.rows.length) return null;
+  if(!c.st[per]){ const sub=rowsLastYears(c.rows,per); c.n[per]=sub.length; c.st[per]=computeStats(sub,GAMES[k]).stats; }
+  return c.st[per];
+}
+function perSelHTML(attr,k,sel){
+  const r=gameCtx(k).rows, span=r.length>1?(parseFecha(r[r.length-1].fecha)-parseFecha(r[0].fecha))/31557600000:0, opts=[['all','Todo el histórico']];
+  for(const n of [1,2,3,4,5,6,7,8,9,10,15,20,25,30]) if(n<span||n===sel) opts.push([n,n===1?'Último año':'Últimos '+n+' años']);
+  return `<label class="per"><span>Años</span><select data-${attr}="${k}" aria-label="Años con los que se calculan las estadísticas">`+opts.map(o=>`<option value="${o[0]}"${String(o[0])===String(sel)?' selected':''}>${o[1]}</option>`).join('')+`</select></label>`;
+}
+function ticketPM(k,g,items,per,n){
   const body = items
     ? items.map((it,i)=>`<div class="bw"><span class="ball c${i%6}" style="--d:${i*90}ms">${it.v}</span><span class="cap">${it.tag?`<b>${it.tag}</b><br>`:''}cada ${it.prom.toFixed(1)}<br>hace ${it.desde}</span></div>`).join('')
     : `<p class="small" style="color:#2a0a3d">Sin datos: carga el CSV de ${g.name}.</p>`;
   const c=PMCOL[k];
-  return `<div class="ticket big pm" style="--g1:${c[0]};--g2:${c[1]}"><div class="main"><div class="tt">${g.name}${g.tris?' · por posición':''}</div><div class="balls">${body}</div></div><div class="stub"><b>${g.name}</b><span>★ premier</span></div></div>`;
+  return `<div class="ticket big pm" data-game="${k}" style="--g1:${c[0]};--g2:${c[1]}"><div class="main"><div class="tt-row"><div class="tt">${g.name}${g.tris?' · por posición':''}</div>${items?perSelHTML('pm',k,per):''}</div><div class="balls">${body}</div>${items?`<div class="pm-note">Calculado con ${perTxt(per)} · ${n.toLocaleString('es-MX')} sorteos</div>`:''}</div><div class="stub"><b>${g.name}</b><span>★ premier</span></div></div>`;
 }
-function renderPremier(){
-  $('#premierGrid').innerHTML = Object.keys(GAMES).map(k=>{
-    const g=GAMES[k]; let stats;
-    if(k===S.juego) stats=S.stats;
-    else {
-      const raw=localStorage.getItem(LS+k)||'', c=PMC[k];
-      if(c && c.len===raw.length) stats=c.stats;
-      else { const rows=loadRows(k); stats=rows.length?computeStats(rows,g).stats:null; PMC[k]={len:raw.length,stats}; }
-    }
-    const arr = stats ? sortedArr(stats,g) : [];
-    return ticketPM(k,g,arr.length?bestCombo(arr,g):null);
-  }).join('');
+function pmHTML(k){
+  const g=GAMES[k], per=PERPM[k]||'all', st=statsFor(k,per);
+  if(!st) return ticketPM(k,g,null,per,0);
+  const arr=sortedArr(st,g);
+  return ticketPM(k,g,arr.length?bestCombo(arr,g):null,per,gameCtx(k).n[per]||0);
 }
+function renderPremier(){ $('#premierGrid').innerHTML = Object.keys(GAMES).map(pmHTML).join(''); }
+document.addEventListener('change',e=>{
+  const t=e.target; if(!t||!t.dataset) return;
+  if(t.dataset.pm){ const k=t.dataset.pm; PERPM[k]=t.value==='all'?'all':+t.value; const el=document.querySelector('.pm[data-game="'+k+'"]'); if(el) el.outerHTML=pmHTML(k); const sel=document.querySelector('select[data-pm="'+k+'"]'); if(sel) sel.focus(); }
+  else if(t.dataset.pt){ S.perTop=t.value==='all'?'all':+t.value; renderTop10(); const sel=document.querySelector('select[data-pt]'); if(sel) sel.focus(); }
+});
 
 // ================= 4 y 5 · POR AÑO / QUINQUENIO =================
 function periodStats(keyFn){
